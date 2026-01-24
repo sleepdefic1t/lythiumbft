@@ -10,7 +10,6 @@ linters:
     - misspell
     - nakedret
     - nolintlint
-    - prealloc
     - staticcheck
     - unconvert
   settings:
@@ -38,6 +37,7 @@ linters:
             - github.com/libp2p/go-buffer-pool
             - github.com/Masterminds/semver/v3
             - github.com/minio/highwayhash
+            - github.com/monolythium
             - github.com/oasisprotocol/curve25519-voi
             - github.com/pkg/errors
             - github.com/prometheus
@@ -69,6 +69,7 @@ linters:
             - github.com/google/uuid
             - github.com/gorilla/websocket
             - github.com/lib/pq
+            - github.com/monolythium
             - github.com/oasisprotocol/curve25519-voi/primitives/merlin
             - github.com/ory/dockertest
             - github.com/pkg/errors

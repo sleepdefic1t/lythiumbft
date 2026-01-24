@@ -4,7 +4,7 @@ PACKAGES=$(shell go list ./...)
 BUILDDIR?=$(CURDIR)/build
 OUTPUT?=$(BUILDDIR)/cometbft
 
-HTTPS_GIT := https://github.com/cometbft/cometbft.git
+HTTPS_GIT := https://github.com/monolythium/lythiumbft.git
 CGO_ENABLED ?= 0
 
 # Process Docker environment varible TARGETPLATFORM
