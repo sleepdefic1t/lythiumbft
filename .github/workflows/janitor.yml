@@ -1,16 +1,29 @@
+# Bypassed until fork workflow IDs are established
+# TODO: Uncomment and update workflow_ids after initial release
+# Original CometBFT IDs: 1041851,1401230,2837803
+# To add more workflows to cancel visit https://api.github.com/repos/monolythium/lythiumbft/actions/workflows and find the actions name
 name: Janitor
 # Janitor cleans up previous runs of various workflows
-# To add more workflows to cancel visit https://api.github.com/repos/cometbft/cometbft/actions/workflows and find the actions name
-on:
-  pull_request:
 
+# Bypased: Pending DockerHub org creation
+on: workflow_dispatch
 jobs:
-  cancel:
-    name: "Cancel Previous Runs"
+  disabled:
+    if: false
     runs-on: ubuntu-latest
-    timeout-minutes: 3
     steps:
-      - uses: styfle/cancel-workflow-action@0.12.1
-        with:
-          workflow_id: 1041851,1401230,2837803
-          access_token: ${{ github.token }}
+      - run: echo "disabled"
+
+# on:
+#   pull_request:
+
+# jobs:
+#   cancel:
+#     name: "Cancel Previous Runs"
+#     runs-on: ubuntu-latest
+#     timeout-minutes: 3
+#     steps:
+#       - uses: styfle/cancel-workflow-action@0.13.0
+#         with:
+#           workflow_id: 0000000 # Placeholder
+#           access_token: ${{ github.token }}

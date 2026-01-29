@@ -7,7 +7,7 @@ name: Check generated code
 on:
   pull_request:
     branches:
-      - v0.38.x
+      - mono
 
 permissions:
   contents: read
@@ -16,9 +16,9 @@ jobs:
   check-mocks-metrics:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
-          go-version: "1.22"
+          go-version: ${{env.GO_VERSION}}
 
       - uses: actions/checkout@v4
 
@@ -42,9 +42,9 @@ jobs:
   check-proto:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
-          go-version: "1.22"
+          go-version: ${{env.GO_VERSION}}
 
       - uses: actions/checkout@v4
         with:

@@ -5,7 +5,7 @@ on:
     paths:
       - "**.go"
     branches:
-      - v0.38.x
+      - mono
 
 jobs:
   tests:
@@ -15,9 +15,9 @@ jobs:
       matrix:
         part: ["00", "01", "02", "03", "04", "05"]
     steps:
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v6
         with:
-          go-version: "1.22"
+          go-version: ${{env.GO_VERSION}}
       - uses: actions/checkout@v4
       - uses: technote-space/get-diff-action@v6
         with:
