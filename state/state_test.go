@@ -431,9 +431,15 @@ func testProposerFreq(t *testing.T, caseNum int, valSet *types.ValidatorSet) {
 	}
 
 	// assert frequencies match expected (max off by 1)
+	// Collect all voting powers for normalized weight calculation
+	allVPs := make([]int64, N)
+	for i := 0; i < N; i++ {
+		_, v := valSet.GetByIndex(int32(i))
+		allVPs[i] = v.VotingPower
+	}
 	for i, freq := range freqs {
 		_, val := valSet.GetByIndex(int32(i))
-		expectFreq := int(val.VotingPower) * runMult
+		expectFreq := int(normalizedWeight(val.VotingPower, totalPower, allVPs)) * runMult
 		gotFreq := freq
 		abs := int(math.Abs(float64(expectFreq - gotFreq)))
 
@@ -448,6 +454,35 @@ func testProposerFreq(t *testing.T, caseNum int, valSet *types.ValidatorSet) {
 			fmt.Sprintf("Case %d val %d (%d): got %d, expected %d", caseNum, i, N, gotFreq, expectFreq),
 		)
 	}
+}
+
+// scaledSqrt computes sqrt(vp << 32) for quadratic proposer selection test expectations.
+// Mirrors the fixed-point integer sqrt used in validator_set.go.
+func scaledSqrt(vp int64) int64 {
+	s := new(big.Int).Lsh(big.NewInt(vp), 32)
+	return s.Sqrt(s).Int64()
+}
+
+// normalizedWeight computes the expected priority increment for a validator
+// under quadratic proposer selection with normalization back to totalVP scale.
+func normalizedWeight(vp, totalVP int64, allVPs []int64) int64 {
+	sumOfScaled := int64(0)
+	for _, v := range allVPs {
+		sumOfScaled += scaledSqrt(v)
+	}
+	n := big.NewInt(scaledSqrt(vp))
+	n.Mul(n, big.NewInt(totalVP))
+	n.Div(n, big.NewInt(sumOfScaled))
+	return n.Int64()
+}
+
+// sumNormalized computes sumOfNormalized (may differ from totalVP due to integer truncation).
+func sumNormalized(totalVP int64, allVPs []int64) int64 {
+	sum := int64(0)
+	for _, vp := range allVPs {
+		sum += normalizedWeight(vp, totalVP, allVPs)
+	}
+	return sum
 }
 
 // TestProposerPriorityDoesNotGetResetToZero assert that we preserve accum when calling updateState
@@ -510,10 +545,14 @@ func TestProposerPriorityDoesNotGetResetToZero(t *testing.T) {
 	wantVal2Prio -= avg.Int64() // -61
 	wantVal1Prio -= avg.Int64() // 62
 
-	// 4. Steps from IncrementProposerPriority
-	wantVal1Prio += val1VotingPower // 72
-	wantVal2Prio += val2VotingPower // 39
-	wantVal1Prio -= totalPowerAfter // -38 as val1 is proposer
+	// 4. Steps from IncrementProposerPriority (quadratic normalized weights)
+	allVPs := []int64{val1VotingPower, val2VotingPower}
+	nw1 := normalizedWeight(val1VotingPower, totalPowerAfter, allVPs) // 26
+	nw2 := normalizedWeight(val2VotingPower, totalPowerAfter, allVPs) // 83
+	sumNorm := sumNormalized(totalPowerAfter, allVPs)                 // 109
+	wantVal1Prio += nw1    // 88
+	wantVal2Prio += nw2    // 22
+	wantVal1Prio -= sumNorm // -21 as val1 is proposer
 
 	assert.Equal(t, wantVal1Prio, updatedVal1.ProposerPriority)
 	assert.Equal(t, wantVal2Prio, addedVal2.ProposerPriority)
@@ -525,7 +564,7 @@ func TestProposerPriorityDoesNotGetResetToZero(t *testing.T) {
 	validatorUpdates, err = types.PB2TM.ValidatorUpdates([]abci.ValidatorUpdate{updateVal})
 	assert.NoError(t, err)
 
-	// this will cause the diff of priorities (77)
+	// this will cause the diff of priorities (43)
 	// to be larger than threshold == 2*totalVotingPower (22):
 	updatedState3, err := sm.UpdateState(updatedState2, blockID, &block.Header, abciResponses, validatorUpdates)
 	assert.NoError(t, err)
@@ -537,26 +576,35 @@ func TestProposerPriorityDoesNotGetResetToZero(t *testing.T) {
 	_, updatedVal2 := updatedState3.NextValidators.GetByAddress(val2PubKey.Address())
 
 	// 2. Scale
-	// old prios: v1(10):-38, v2(1):39
+	// old prios: v1(10):-21, v2(1):22
 	wantVal1Prio = prevVal1.ProposerPriority
 	wantVal2Prio = prevVal2.ProposerPriority
-	// scale to diffMax = 22 = 2 * tvp, diff=39-(-38)=77
+	// scale to diffMax = 22 = 2 * tvp, diff=22-(-21)=43
 	// new totalPower
 	totalPower := updatedVal1.VotingPower + updatedVal2.VotingPower
 	dist := wantVal2Prio - wantVal1Prio
-	// ratio := (dist + 2*totalPower - 1) / 2*totalPower = 98/22 = 4
+	// ratio := (dist + 2*totalPower - 1) / 2*totalPower = 64/22 = 2
 	ratio := (dist + 2*totalPower - 1) / (2 * totalPower)
-	// v1(10):-38/4, v2(1):39/4
-	wantVal1Prio /= ratio // -9
-	wantVal2Prio /= ratio // 9
+	// v1(10):-21/2, v2(1):22/2
+	wantVal1Prio /= ratio // -10
+	wantVal2Prio /= ratio // 11
 
 	// 3. Center - noop
-	// 4. IncrementProposerPriority() ->
-	// v1(10):-9+10, v2(1):9+1 -> v2 proposer so subsract tvp(11)
-	// v1(10):1, v2(1):-1
-	wantVal2Prio += updatedVal2.VotingPower // 10 -> prop
-	wantVal1Prio += updatedVal1.VotingPower // 1
-	wantVal2Prio -= totalPower              // -1
+	// 4. IncrementProposerPriority() with quadratic normalized weights ->
+	// v1(10):-10+8, v2(1):11+2 -> v2 proposer so subtract sumNorm(10)
+	// v1(10):-2, v2(1):3
+	allVPs2 := []int64{updatedVal1.VotingPower, updatedVal2.VotingPower}
+	nwU1 := normalizedWeight(updatedVal1.VotingPower, totalPower, allVPs2)  // 8
+	nwU2 := normalizedWeight(updatedVal2.VotingPower, totalPower, allVPs2)  // 2
+	sumNorm2 := sumNormalized(totalPower, allVPs2)                          // 10
+	wantVal1Prio += nwU1  // -2
+	wantVal2Prio += nwU2  // 13
+	// highest prio is proposer, subtract sumNorm
+	if wantVal1Prio >= wantVal2Prio {
+		wantVal1Prio -= sumNorm2
+	} else {
+		wantVal2Prio -= sumNorm2 // 3
+	}
 
 	assert.Equal(t, wantVal2Prio, updatedVal2.ProposerPriority)
 	assert.Equal(t, wantVal1Prio, updatedVal1.ProposerPriority)

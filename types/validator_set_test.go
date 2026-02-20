@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"math"
+	"math/big"
 	"sort"
 	"strings"
 	"testing"
@@ -231,11 +232,11 @@ func TestProposerSelection1(t *testing.T) {
 		proposers = append(proposers, string(val.Address))
 		vset.IncrementProposerPriority(1)
 	}
-	expected := `foo baz foo bar foo foo baz foo bar foo foo baz foo foo bar foo baz foo foo bar` +
-		` foo foo baz foo bar foo foo baz foo bar foo foo baz foo foo bar foo baz foo foo bar` +
-		` foo baz foo foo bar foo baz foo foo bar foo baz foo foo foo baz bar foo foo foo baz` +
-		` foo bar foo foo baz foo bar foo foo baz foo bar foo foo baz foo bar foo foo baz foo` +
-		` foo bar foo baz foo foo bar foo baz foo foo bar foo baz foo foo`
+	expected := `foo baz bar foo foo baz bar foo baz foo bar foo baz bar foo foo baz bar foo foo` +
+		` baz bar foo baz foo bar foo baz foo bar foo baz foo bar foo baz bar foo baz foo bar` +
+		` foo baz foo bar foo baz foo bar foo baz foo bar baz foo bar foo baz foo bar foo baz` +
+		` foo bar foo baz foo bar baz foo foo bar baz foo foo bar baz foo baz foo bar foo baz` +
+		` bar foo foo baz bar foo foo baz bar foo baz foo bar foo baz foo`
 	if expected != strings.Join(proposers, " ") {
 		t.Errorf("expected sequence of proposers was\n%v\nbut got \n%v", expected, strings.Join(proposers, " "))
 	}
@@ -259,7 +260,7 @@ func TestProposerSelection2(t *testing.T) {
 		vals.IncrementProposerPriority(1)
 	}
 
-	// One validator has more than the others, but not enough to propose twice in a row
+	// One validator has enough power to propose twice in a row
 	*val2 = *newValidator(addr2, 400)
 	vals = NewValidatorSet(valList)
 	// vals.IncrementProposerPriority(1)
@@ -274,7 +275,7 @@ func TestProposerSelection2(t *testing.T) {
 	}
 
 	// One validator has more than the others, and enough to be proposer twice in a row
-	*val2 = *newValidator(addr2, 401)
+	*val2 = *newValidator(addr2, 1602)
 	vals = NewValidatorSet(valList)
 	prop = vals.GetProposer()
 	if !bytes.Equal(prop.Address, addr2) {
@@ -292,7 +293,7 @@ func TestProposerSelection2(t *testing.T) {
 	}
 
 	// each validator should be the proposer a proportional number of times
-	val0, val1, val2 = newValidator(addr0, 4), newValidator(addr1, 5), newValidator(addr2, 3)
+	val0, val1, val2 = newValidator(addr0, 9), newValidator(addr1, 36), newValidator(addr2, 81)
 	valList = []*Validator{val0, val1, val2}
 	propCount := make([]int, 3)
 	vals = NewValidatorSet(valList)
@@ -304,28 +305,28 @@ func TestProposerSelection2(t *testing.T) {
 		vals.IncrementProposerPriority(1)
 	}
 
-	if propCount[0] != 40*N {
+	if propCount[0] != 20*N {
 		t.Fatalf(
-			"Expected prop count for validator with 4/12 of voting power to be %d/%d. Got %d/%d",
-			40*N,
+			"Expected prop count for validator with 2/12 of voting power to be %d/%d. Got %d/%d",
+			20*N,
 			120*N,
 			propCount[0],
 			120*N,
 		)
 	}
-	if propCount[1] != 50*N {
+	if propCount[1] != 40*N {
 		t.Fatalf(
-			"Expected prop count for validator with 5/12 of voting power to be %d/%d. Got %d/%d",
-			50*N,
+			"Expected prop count for validator with 4/12 of voting power to be %d/%d. Got %d/%d",
+			40*N,
 			120*N,
 			propCount[1],
 			120*N,
 		)
 	}
-	if propCount[2] != 30*N {
+	if propCount[2] != 60*N {
 		t.Fatalf(
-			"Expected prop count for validator with 3/12 of voting power to be %d/%d. Got %d/%d",
-			30*N,
+			"Expected prop count for validator with 6/12 of voting power to be %d/%d. Got %d/%d",
+			60*N,
 			120*N,
 			propCount[2],
 			120*N,
@@ -586,7 +587,19 @@ func TestAveragingInIncrementProposerPriorityWithVotingPower(t *testing.T) {
 	vp1 := int64(1)
 	vp2 := int64(1)
 	total := vp0 + vp1 + vp2
-	avg := (vp0 + vp1 + vp2 - total) / 3
+
+	// Compute normalized weights (same math as incrementProposerPriority)
+	sw0 := big.NewInt(getScaledQuadraticWeight(vp0))
+	sw1 := big.NewInt(getScaledQuadraticWeight(vp1))
+	sw2 := big.NewInt(getScaledQuadraticWeight(vp2))
+	sumSW := new(big.Int).Add(sw0, new(big.Int).Add(sw1, sw2))
+	totalBig := big.NewInt(total)
+	n0 := new(big.Int).Div(new(big.Int).Mul(new(big.Int).Set(sw0), totalBig), sumSW).Int64()
+	n1 := new(big.Int).Div(new(big.Int).Mul(new(big.Int).Set(sw1), totalBig), sumSW).Int64()
+	n2 := new(big.Int).Div(new(big.Int).Mul(new(big.Int).Set(sw2), totalBig), sumSW).Int64()
+	sumN := n0 + n1 + n2 // what gets subtracted from mostest each round
+	avg := (n0 + n1 + n2 - sumN) / 3
+
 	vals := ValidatorSet{Validators: []*Validator{
 		{Address: []byte{0}, ProposerPriority: 0, VotingPower: vp0},
 		{Address: []byte{1}, ProposerPriority: 0, VotingPower: vp1},
@@ -601,10 +614,10 @@ func TestAveragingInIncrementProposerPriorityWithVotingPower(t *testing.T) {
 		0: {
 			vals.Copy(),
 			[]int64{
-				// Acumm+VotingPower-Avg:
-				0 + vp0 - total - avg, // mostest will be subtracted by total voting power (12)
-				0 + vp1,
-				0 + vp2,
+				// Acumm+NormalizedWeight-Avg:
+				0 + n0 - sumN - avg, // mostest will be subtracted by sumN (11)
+				0 + n1,
+				0 + n2,
 			},
 			1,
 			vals.Validators[0],
@@ -612,19 +625,19 @@ func TestAveragingInIncrementProposerPriorityWithVotingPower(t *testing.T) {
 		1: {
 			vals.Copy(),
 			[]int64{
-				(0 + vp0 - total) + vp0 - total - avg, // this will be mostest on 2nd iter, too
-				(0 + vp1) + vp1,
-				(0 + vp2) + vp2,
+				0 + 2*n0 - sumN, // not mostest on 2nd iter
+				0 + 2*n1 - sumN, // now this val is mostest for the 1st time (tie with val2, smaller addr wins)
+				0 + 2*n2,
 			},
 			2,
-			vals.Validators[0],
-		}, // increment twice -> expect average to be subtracted twice
+			vals.Validators[1],
+		},
 		2: {
 			vals.Copy(),
 			[]int64{
-				0 + 3*(vp0-total) - avg, // still mostest
-				0 + 3*vp1,
-				0 + 3*vp2,
+				0 + 3*n0 - 2*sumN - avg, // mostest again
+				0 + 3*n1 - sumN,
+				0 + 3*n2,
 			},
 			3,
 			vals.Validators[0],
@@ -632,29 +645,29 @@ func TestAveragingInIncrementProposerPriorityWithVotingPower(t *testing.T) {
 		3: {
 			vals.Copy(),
 			[]int64{
-				0 + 4*(vp0-total), // still mostest
-				0 + 4*vp1,
-				0 + 4*vp2,
+				0 + 4*n0 - 2*sumN, // not mostest this iter
+				0 + 4*n1 - sumN,
+				0 + 4*n2 - sumN, // now this val is mostest for the 1st time
 			},
 			4,
-			vals.Validators[0],
+			vals.Validators[2],
 		},
 		4: {
 			vals.Copy(),
 			[]int64{
-				0 + 4*(vp0-total) + vp0, // 4 iters was mostest
-				0 + 5*vp1 - total,       // now this val is mostest for the 1st time (hence -12==totalVotingPower)
-				0 + 5*vp2,
+				0 + 5*n0 - 3*sumN, // 3 iters was mostest
+				0 + 5*n1 - sumN,   // after 2 iters this val was "mostest" once and not in between
+				0 + 5*n2 - sumN,   // after 4 iters this val was "mostest" once and not in between
 			},
 			5,
-			vals.Validators[1],
+			vals.Validators[0],
 		},
 		5: {
 			vals.Copy(),
 			[]int64{
-				0 + 6*vp0 - 5*total, // mostest again
-				0 + 6*vp1 - total,   // mostest once up to here
-				0 + 6*vp2,
+				0 + 6*n0 - 4*sumN, // mostest again
+				0 + 6*n1 - sumN,   // mostest once up to here
+				0 + 6*n2 - sumN,   // mostest once up to here
 			},
 			6,
 			vals.Validators[0],
@@ -662,9 +675,9 @@ func TestAveragingInIncrementProposerPriorityWithVotingPower(t *testing.T) {
 		6: {
 			vals.Copy(),
 			[]int64{
-				0 + 7*vp0 - 6*total, // in 7 iters this val is mostest 6 times
-				0 + 7*vp1 - total,   // in 7 iters this val is mostest 1 time
-				0 + 7*vp2,
+				0 + 7*n0 - 5*sumN, // in 7 iters this val is mostest 5 times
+				0 + 7*n1 - sumN,   // in 7 iters this val is mostest 1 time
+				0 + 7*n2 - sumN,   // in 7 iters this val is mostest 1 time
 			},
 			7,
 			vals.Validators[0],
@@ -672,40 +685,40 @@ func TestAveragingInIncrementProposerPriorityWithVotingPower(t *testing.T) {
 		7: {
 			vals.Copy(),
 			[]int64{
-				0 + 8*vp0 - 7*total, // mostest again
-				0 + 8*vp1 - total,
-				0 + 8*vp2,
+				0 + 8*n0 - 5*sumN, // not mostest this iter
+				0 + 8*n1 - 2*sumN, // mostest again (tie with val2, smaller addr wins)
+				0 + 8*n2 - sumN,
 			},
 			8,
-			vals.Validators[0],
+			vals.Validators[1],
 		},
 		8: {
 			vals.Copy(),
 			[]int64{
-				0 + 9*vp0 - 7*total,
-				0 + 9*vp1 - total,
-				0 + 9*vp2 - total,
-			}, // mostest
+				0 + 9*n0 - 6*sumN, // mostest again
+				0 + 9*n1 - 2*sumN,
+				0 + 9*n2 - sumN,
+			},
 			9,
-			vals.Validators[2],
+			vals.Validators[0],
 		},
 		9: {
 			vals.Copy(),
 			[]int64{
-				0 + 10*vp0 - 8*total, // after 10 iters this is mostest again
-				0 + 10*vp1 - total,   // after 6 iters this val is "mostest" once and not in between
-				0 + 10*vp2 - total,
-			}, // in between 10 iters this val is "mostest" once
+				0 + 10*n0 - 6*sumN, // not mostest this iter
+				0 + 10*n1 - 2*sumN, // after 8 iters this val is "mostest" twice and not in between
+				0 + 10*n2 - 2*sumN,
+			}, // in 10 iters this val is "mostest" twice
 			10,
-			vals.Validators[0],
+			vals.Validators[2],
 		},
 		10: {
 			vals.Copy(),
 			[]int64{
-				0 + 11*vp0 - 9*total,
-				0 + 11*vp1 - total, // after 6 iters this val is "mostest" once and not in between
-				0 + 11*vp2 - total,
-			}, // after 10 iters this val is "mostest" once
+				0 + 11*n0 - 7*sumN, // mostest 7 times, cycle complete (all prios return to 0)
+				0 + 11*n1 - 2*sumN, // after 8 iters this val is "mostest" twice and not since
+				0 + 11*n2 - 2*sumN,
+			}, // after 10 iters this val is "mostest" twice
 			11,
 			vals.Validators[0],
 		},
