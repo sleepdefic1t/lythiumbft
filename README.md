@@ -1,3 +1,5 @@
+![LythiumBFT](https://raw.githubusercontent.com/mono-labs-org/.github/prod/media/github-banners/monolythium/lythiumbft.png)
+
 # CometBFT
 
 [Byzantine-Fault Tolerant][bft] [State Machine Replication][smr]. Or
