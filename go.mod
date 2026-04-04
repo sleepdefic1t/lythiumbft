@@ -1,13 +1,13 @@
 module github.com/cometbft/cometbft
 
-go 1.25.7
+go 1.25.8
 
 replace (
-
 	// AIKIDO-2025-10400: sensitive header exposure
 	// indirect via cometbft-db -> pebble -> cockroachdb/errors
 	// TODO: Remove when upstream bumps
 	github.com/getsentry/sentry-go v0.27.0 => github.com/getsentry/sentry-go v0.34.0
+
 	// CVE-2024-45339: insecure log file creation permissions
 	// indirect via cometbft-db -> badger -> ristretto
 	// TODO: Remove when upstream bumps
@@ -24,6 +24,10 @@ require (
 	github.com/cosmos/gogoproto v1.7.0
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.0
 	github.com/fortytw2/leaktest v1.3.0
+
+	// CVE-2026-25934, CVE-2026-34165: packfile/index integrity and memory exhaustion - UNREACHABLE
+	// CVE-2026-33762: panic via invalid Index v4 decoding - UNREACHABLE
+	// used only in test/e2e/generator; not in production binary
 	github.com/go-git/go-git/v5 v5.13.2
 	github.com/go-kit/kit v0.13.0
 	github.com/go-kit/log v0.2.1
@@ -55,6 +59,10 @@ require (
 	golang.org/x/net v0.47.0
 	golang.org/x/sync v0.18.0
 	gonum.org/v1/gonum v0.15.1
+
+	// CVE-2026-33186: gRPC-Go authorization bypass via missing leading slash in :path - UNREACHABLE
+	// used for ABCI/RPC transport only; no gRPC auth interceptors in use
+	// TODO: Remove comment when bumping grpc >= v1.79.3
 	google.golang.org/grpc v1.70.0
 	google.golang.org/protobuf v1.36.8
 )
@@ -68,6 +76,9 @@ require (
 	github.com/ProtonMail/go-crypto v1.1.6 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
+
+	// CVE-2026-1229: incorrect secp384r1 CombinedMult calculation - UNREACHABLE
+	// indirect via test/e2e/generator -> go-git -> ProtonMail/go-crypto
 	github.com/cloudflare/circl v1.6.1 // indirect
 	github.com/cockroachdb/errors v1.11.3 // indirect
 	github.com/cockroachdb/fifo v0.0.0-20240606204812-0bbfbd93a7ce // indirect
@@ -80,6 +91,9 @@ require (
 	github.com/davecgh/go-spew v1.1.2-0.20180830191138-d8f796af33cc // indirect
 	github.com/dgraph-io/badger/v4 v4.2.0 // indirect
 	github.com/dgraph-io/ristretto v0.1.1 // indirect
+
+	// CVE-2025-15558: plugin search path privilege escalation (Windows) - UNREACHABLE
+	// indirect via psql indexer tests -> ory/dockertest
 	github.com/docker/cli v24.0.7+incompatible // indirect
 	github.com/docker/go-connections v0.4.0 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
@@ -112,6 +126,10 @@ require (
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.0-rc2 // indirect
+
+	// CVE-2025-31133, CVE-2025-52565, CVE-2025-52881: container escape via mount race conditions - UNREACHABLE
+	// CVE-2024-45310: host directory creation via volume race condition - UNREACHABLE
+	// indirect via psql indexer tests -> ory/dockertest
 	github.com/opencontainers/runc v1.1.12 // indirect
 	github.com/pelletier/go-toml/v2 v2.2.2 // indirect
 	github.com/petermattis/goid v0.0.0-20240813172612-4fcff4a6cae7 // indirect
