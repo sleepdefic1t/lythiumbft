@@ -1,6 +1,6 @@
 module github.com/cometbft/cometbft
 
-go 1.25.8
+go 1.25.9
 
 replace (
 	// AIKIDO-2025-10400: sensitive header exposure
@@ -25,10 +25,11 @@ require (
 	github.com/decred/dcrd/dcrec/secp256k1/v4 v4.4.0
 	github.com/fortytw2/leaktest v1.3.0
 
-	// CVE-2026-25934, CVE-2026-34165: packfile/index integrity and memory exhaustion - UNREACHABLE
-	// CVE-2026-33762: panic via invalid Index v4 decoding - UNREACHABLE
-	// used only in test/e2e/generator; not in production binary
-	github.com/go-git/go-git/v5 v5.13.2
+	// CVE-2026-25934: Improper Validation of Integrity Check Value - PATCHED
+	// CVE-2026-33762: Improper Validation of Array Index - PATCHED
+	// CVE-2026-34165: Integer Underflow (Wrap or Wraparound) - PATCHED
+	// fixed in 5.17.1
+	github.com/go-git/go-git/v5 v5.17.2
 	github.com/go-kit/kit v0.13.0
 	github.com/go-kit/log v0.2.1
 	github.com/go-logfmt/logfmt v0.6.0
@@ -55,16 +56,15 @@ require (
 	github.com/spf13/viper v1.19.0
 	github.com/stretchr/testify v1.11.1
 	github.com/syndtr/goleveldb v1.0.1-0.20210819022825-2ae1ddf74ef7
-	golang.org/x/crypto v0.45.0
-	golang.org/x/net v0.47.0
-	golang.org/x/sync v0.18.0
-	gonum.org/v1/gonum v0.15.1
+	golang.org/x/crypto v0.47.0
+	golang.org/x/net v0.49.0
+	golang.org/x/sync v0.19.0
+	gonum.org/v1/gonum v0.17.0
 
-	// CVE-2026-33186: gRPC-Go authorization bypass via missing leading slash in :path - UNREACHABLE
-	// used for ABCI/RPC transport only; no gRPC auth interceptors in use
-	// TODO: Remove comment when bumping grpc >= v1.79.3
-	google.golang.org/grpc v1.70.0
-	google.golang.org/protobuf v1.36.8
+	// CVE-2026-33186: Improper Authorization - PATCHED
+	// TODO: Remove when upstream bumps
+	google.golang.org/grpc v1.80.0
+	google.golang.org/protobuf v1.36.11
 )
 
 require (
@@ -76,10 +76,7 @@ require (
 	github.com/ProtonMail/go-crypto v1.1.6 // indirect
 	github.com/beorn7/perks v1.0.1 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
-
-	// CVE-2026-1229: incorrect secp384r1 CombinedMult calculation - UNREACHABLE
-	// indirect via test/e2e/generator -> go-git -> ProtonMail/go-crypto
-	github.com/cloudflare/circl v1.6.1 // indirect
+	github.com/cloudflare/circl v1.6.3 // indirect
 	github.com/cockroachdb/errors v1.11.3 // indirect
 	github.com/cockroachdb/fifo v0.0.0-20240606204812-0bbfbd93a7ce // indirect
 	github.com/cockroachdb/logtags v0.0.0-20230118201751-21c54148d20b // indirect
@@ -92,8 +89,9 @@ require (
 	github.com/dgraph-io/badger/v4 v4.2.0 // indirect
 	github.com/dgraph-io/ristretto v0.1.1 // indirect
 
-	// CVE-2025-15558: plugin search path privilege escalation (Windows) - UNREACHABLE
-	// indirect via psql indexer tests -> ory/dockertest
+	// CVE-2025-15558: Uncontrolled Search Path Element - UNREACHABLE
+	// test-only via psql.test -> ory/dockertest
+	// fixed in 29.2.0
 	github.com/docker/cli v24.0.7+incompatible // indirect
 	github.com/docker/go-connections v0.4.0 // indirect
 	github.com/docker/go-units v0.5.0 // indirect
@@ -102,9 +100,9 @@ require (
 	github.com/fsnotify/fsnotify v1.7.0 // indirect
 	github.com/getsentry/sentry-go v0.27.0 // indirect
 	github.com/go-git/gcfg v1.5.1-0.20230307220236-3a3c6141e376 // indirect
-	github.com/go-git/go-billy/v5 v5.6.2 // indirect
+	github.com/go-git/go-billy/v5 v5.8.0 // indirect
 	github.com/gogo/protobuf v1.3.2 // indirect
-	github.com/golang/glog v1.2.3 // indirect
+	github.com/golang/glog v1.2.5 // indirect
 	github.com/golang/groupcache v0.0.0-20241129210726-2c02b8208cf8 // indirect
 	github.com/golang/snappy v0.0.4 // indirect
 	github.com/google/btree v1.1.3 // indirect
@@ -127,9 +125,9 @@ require (
 	github.com/opencontainers/go-digest v1.0.0 // indirect
 	github.com/opencontainers/image-spec v1.1.0-rc2 // indirect
 
-	// CVE-2025-31133, CVE-2025-52565, CVE-2025-52881: container escape via mount race conditions - UNREACHABLE
-	// CVE-2024-45310: host directory creation via volume race condition - UNREACHABLE
-	// indirect via psql indexer tests -> ory/dockertest
+	// CVE-2024-45310, CVE-2025-31133, CVE-2025-52565, CVE-2025-52881: Path traversal via symlinks - UNREACHABLE
+	// test-only via psql.test -> ory/dockertest
+	// fixed in 1.2.8
 	github.com/opencontainers/runc v1.1.12 // indirect
 	github.com/pelletier/go-toml/v2 v2.2.2 // indirect
 	github.com/petermattis/goid v0.0.0-20240813172612-4fcff4a6cae7 // indirect
@@ -154,9 +152,9 @@ require (
 	go.opencensus.io v0.24.0 // indirect
 	go.uber.org/multierr v1.10.0 // indirect
 	golang.org/x/exp v0.0.0-20240719175910-8a7402abbf56 // indirect
-	golang.org/x/sys v0.38.0 // indirect
-	golang.org/x/text v0.31.0 // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20241202173237-19429a94021a // indirect
+	golang.org/x/sys v0.40.0 // indirect
+	golang.org/x/text v0.33.0 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20260120221211-b8f7ae30c516 // indirect
 	gopkg.in/ini.v1 v1.67.0 // indirect
 	gopkg.in/warnings.v0 v0.1.2 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
